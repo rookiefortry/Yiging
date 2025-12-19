@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>易經六十四卦 - 全方位專家系統</title>
+    <style>
+        :root {
+            --primary-color: #5d4037;
+            --accent-color: #b71c1c;
+            --bg-color: #f5f5f0;
+            --modal-overlay: rgba(0, 0, 0, 0.75);
+        }
+
+        body {
+            font-family: "PingFang TC", "serif";
+            background-color: var(--bg-color);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--primary-color);
+            margin-bottom: 30px;
+            padding-bottom: 10px;
+        }
+
+        .search-area {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            justify-content: center;
+        }
+
+        input {
+            width: 350px;
+            padding: 12px;
+            border: 2px solid #d7ccc8;
+            border-radius: 4px;
+            font-size: 1.1rem;
+            outline: none;
+        }
+
+        button.search-btn {
+            padding: 10px 25px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1.1rem;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+            border-top: 6px solid #ccc;
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .card.ben {
+            border-top-color: var(--accent-color);
+        }
+
+        .type-tag {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 8px;
+            display: block;
+            background: #f0f0f0;
+            border-radius: 10px;
+            padding: 2px 0;
+        }
+
+        .gua-name {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .gua-visual {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 4px;
+            width: 60px;
+            margin: 15px auto;
+        }
+
+        .line {
+            height: 6px;
+            width: 100%;
+            border-radius: 1px;
+        }
+
+        .yang {
+            background: var(--accent-color);
+        }
+
+        .yin {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .yin div {
+            background: #333;
+            width: 45%;
+            height: 100%;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--modal-overlay);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            backdrop-filter: blur(8px);
+        }
+
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 650px;
+            border-radius: 15px;
+            padding: 40px;
+            position: relative;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 30px;
+            cursor: pointer;
+            color: #aaa;
+        }
+
+        .modal-title {
+            font-size: 2rem;
+            color: var(--accent-color);
+            margin-bottom: 25px;
+            border-bottom: 2px solid #eee;
+            text-align: center;
+        }
+
+        .modal-section {
+            margin-bottom: 20px;
+            border-left: 4px solid var(--primary-color);
+            padding-left: 15px;
+        }
+
+        .modal-section-title {
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+        }
+
+        .modal-section-text {
+            line-height: 1.8;
+            color: #444;
+        }
+
+        .info-hint {
+            grid-column: 1 / -1;
+            background: #e0f2f1;
+            padding: 15px;
+            border-radius: 8px;
+            color: #00695c;
+            text-align: center;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <header>
+            <h1>易經六十四卦查詢系統</h1>
+        </header>
+        <div class="search-area">
+            <input type="text" id="guaInput" placeholder="輸入卦名（如：乾、既濟、未濟）">
+            <button class="search-btn" id="searchBtn">開啟卦象</button>
+        </div>
+        <div id="results" class="results-grid"></div>
+    </div>
+
+    <div id="modalOverlay" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-btn" id="closeBtn">&times;</span>
+            <div id="modalTitle" class="modal-title">卦名</div>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 完整 64 卦資料庫
+         */
+        const GUA_DATA = {
+            "乾": { lines: "111111", judge: "元，亨，利，貞。", tuan: "大哉乾元，萬物資始，乃統天。", xiang: "天行健，君子以自強不息。", detail: "純陽剛健。" },
+            "坤": { lines: "000000", judge: "元，亨，利牝馬之貞。", tuan: "至哉坤元，萬物資生，乃順承天。", xiang: "地勢坤，君子以厚德載物。", detail: "柔順包容。" },
+            "屯": { lines: "100010", judge: "元，亨，利，貞。勿用有攸往，利建侯。", tuan: "屯，剛柔始交而難生。", xiang: "雲雷屯，君子以經綸。", detail: "萬物起始之難。" },
+            "蒙": { lines: "010001", judge: "亨。匪我求童蒙，童蒙求我。", tuan: "蒙，山下有險，險而止。", xiang: "山下出泉，蒙。君子以果行育德。", detail: "啟蒙教育之道。" },
+            "需": { lines: "111010", judge: "有孚，光亨，貞吉。", tuan: "需，須也，險在前也。", xiang: "雲上於天，需。", detail: "守正待時。" },
+            "訟": { lines: "010111", judge: "有孚，窒惕，中吉，終凶。", tuan: "訟，上剛下險，險而健。", xiang: "天與水違行，訟。", detail: "慎謀其始。" },
+            "師": { lines: "010000", judge: "貞，丈人，吉無咎。", tuan: "師，眾也；貞，正也。", xiang: "地中有水，師。", detail: "領導與組織。" },
+            "比": { lines: "000010", judge: "吉。原筮元永貞，無咎。", tuan: "比，輔也，下順從也。", xiang: "地上有水，比。", detail: "親近團結。" },
+            "小畜": { lines: "111011", judge: "亨。密雲不雨，自我西郊。", tuan: "小畜，柔得位而上下應之。", xiang: "風行天上，小畜。", detail: "蓄養待發。" },
+            "履": { lines: "110111", judge: "履虎尾，不咥人，亨。", tuan: "履，柔履剛也。", xiang: "上天下澤，履。", detail: "禮儀實踐。" },
+            "泰": { lines: "111000", judge: "小往大來，吉，亨。", tuan: "泰，天地交而萬物通也。", xiang: "天地交，泰。", detail: "萬事通達。" },
+            "否": { lines: "000111", judge: "否之匪人，不利君子貞。", tuan: "天地不交而萬物不通也。", xiang: "天地不交，否。", detail: "閉塞不通。" },
+            "同人": { lines: "101111", judge: "同人于野，亨。", tuan: "柔得位得中，而應乎乾。", xiang: "天與火，同人。", detail: "志同道合。" },
+            "大有": { lines: "111101", judge: "元亨。", tuan: "柔得尊位大中，而上下應之。", xiang: "火在天上，大有。", detail: "富有天下。" },
+            "謙": { lines: "001000", judge: "亨，君子有終。", tuan: "天道下濟而光明。", xiang: "地中有山，謙。", detail: "謙和有禮。" },
+            "豫": { lines: "000100", judge: "利建侯行師。", tuan: "剛應而志行，順以動。", xiang: "雷出地奮，豫。", detail: "喜悅和樂。" },
+            "隨": { lines: "100110", judge: "元亨利貞，無咎。", tuan: "剛來而下柔，說而止。", xiang: "澤中有雷，隨。", detail: "隨緣應變。" },
+            "蠱": { lines: "011001", judge: "元亨，利涉大川。", tuan: "剛上而柔下，巽而止。", xiang: "山下有風，蠱。", detail: "整頓革新。" },
+            "臨": { lines: "110000", judge: "元亨利貞。", tuan: "剛浸而長。說而順。", xiang: "澤上有地，臨。", detail: "親臨治理。" },
+            "觀": { lines: "000011", judge: "盥而不薦，有孚顒若。", tuan: "中正以觀天下。", xiang: "風行地上，觀。", detail: "觀察感化。" },
+            "噬嗑": { lines: "101001", judge: "亨。利用獄。", tuan: "頤中有物，曰噬嗑。", xiang: "雷電，噬嗑。", detail: "排除障礙。" },
+            "賁": { lines: "100101", judge: "亨。小利有攸往。", tuan: "柔來而文剛，故亨。", xiang: "山下有火，賁。", detail: "文飾修飾。" },
+            "剝": { lines: "000001", judge: "不利有攸往。", tuan: "剝也，柔變剛也。", xiang: "山附地上，剝。", detail: "剝落衰敗。" },
+            "復": { lines: "100000", judge: "亨。出入無疾，朋來無咎。", tuan: "剛反，動而以順行。", xiang: "地中有雷，復。", detail: "一陽來復。" },
+            "無妄": { lines: "100111", judge: "元亨利貞。", tuan: "動而健，剛中而應。", xiang: "天下雷行，物與無妄。", detail: "真誠無偽。" },
+            "大畜": { lines: "111001", judge: "利貞。不家食吉。", tuan: "輝光日新其德。", xiang: "天在山中，大畜。", detail: "大有積蓄。" },
+            "頤": { lines: "100001", judge: "貞吉。觀頤，自求口實。", tuan: "養正也。觀其所養。", xiang: "山下有雷，頤。", detail: "頤養之道。" },
+            "大過": { lines: "011110", judge: "棟撓，利有攸往，亨。", tuan: "大過，大者過也。", xiang: "澤滅木，大過。", detail: "重任過度。" },
+            "坎": { lines: "010010", judge: "習坎，有孚，維心亨。", tuan: "習坎，重險也。", xiang: "水洊至，習坎。", detail: "重重艱險。" },
+            "離": { lines: "101101", judge: "利貞，亨。畜牝牛，吉。", tuan: "離，麗也。日月麗乎天。", xiang: "明兩作，離。", detail: "附著光明。" },
+            "咸": { lines: "001110", judge: "亨，利貞。取女吉。", tuan: "咸，感也。二氣感應。", xiang: "山上有澤，咸。", detail: "感應相通。" },
+            "恆": { lines: "011100", judge: "亨，無咎，利貞。", tuan: "恆，久也。雷風相與。", xiang: "雷風，恆。", detail: "持之以恆。" },
+            "遁": { lines: "001111", judge: "亨，小利貞。", tuan: "遁而亨也，與時行也。", xiang: "天下有山，遁。", detail: "隱遁退避。" },
+            "大壯": { lines: "111100", judge: "利貞。", tuan: "大壯，大者壯也。", xiang: "雷在天上，大壯。", detail: "壯大守正。" },
+            "晉": { lines: "000101", judge: "康侯用錫馬蕃庶。", tuan: "晉，進也。明出地上。", xiang: "明出地上，晉。", detail: "晉升發展。" },
+            "明夷": { lines: "101000", judge: "利艱貞。", tuan: "內文明而外柔順。", xiang: "明入地中，明夷。", detail: "韜光養晦。" },
+            "家人": { lines: "101011", judge: "利女貞。", tuan: "女正位乎內，男正位乎外。", xiang: "風自火出，家人。", detail: "家道之正。" },
+            "睽": { lines: "110101", judge: "小事吉。", tuan: "二女同居，其志不同行。", xiang: "上火下澤，睽。", detail: "乖離異同。" },
+            "蹇": { lines: "001010", judge: "利西南，利見大人。", tuan: "蹇，難也，險在前也。", xiang: "山上有水，蹇。", detail: "前有險難。" },
+            "解": { lines: "010100", judge: "利西南。無所往其來復吉。", tuan: "動而免乎險，解。", xiang: "雷雨作，解。", detail: "解除困頓。" },
+            "損": { lines: "110001", judge: "有孚，元吉，無咎。", tuan: "損下益上，其道上行。", xiang: "山下有澤，損。", detail: "損下益上。" },
+            "益": { lines: "100011", judge: "利有攸往。利涉大川。", tuan: "損上益下，民說無疆。", xiang: "風雷，益。", detail: "增加利益。" },
+            "夬": { lines: "111110", judge: "揚于王庭，孚號有厲。", tuan: "夬，決也，剛決柔也。", xiang: "澤上於天，夬。", detail: "決斷清除。" },
+            "姤": { lines: "011111", judge: "女壯，勿用取女。", tuan: "姤，遇也，柔遇剛也。", xiang: "天下有風，姤。", detail: "不期而遇。" },
+            "萃": { lines: "000110", judge: "亨。王假有廟。", tuan: "萃，聚也。順以說。", xiang: "澤上於地，萃。", detail: "人才聚集。" },
+            "升": { lines: "011000", judge: "元亨。用見大人。", tuan: "柔以時升，巽而順。", xiang: "地中生木，升。", detail: "上升發展。" },
+            "困": { lines: "010110", judge: "亨，貞，大人吉。", tuan: "困，剛揜也。險以說。", xiang: "澤無水，困。", detail: "困頓堅守。" },
+            "井": { lines: "011010", judge: "改邑不改井，無喪無得。", tuan: "井養而不窮也。", xiang: "木上有水，井。", detail: "源遠流長。" },
+            "革": { lines: "101110", judge: "已日乃孚。元亨利貞。", tuan: "革，水火相殆。順天應人。", xiang: "澤中有火，革。", detail: "變革創新。" },
+            "鼎": { lines: "011101", judge: "元吉，亨。", tuan: "鼎，象也。聖人亨以養聖賢。", xiang: "木上有火，鼎。", detail: "鼎新立制。" },
+            "震": { lines: "100100", judge: "亨。震來虩虩。", tuan: "震，亨。恐致福也。", xiang: "洊雷，震。", detail: "戒慎恐懼。" },
+            "艮": { lines: "001001", judge: "艮其背，不獲其身。", tuan: "艮，止也。時止則止。", xiang: "兼山，艮。", detail: "動靜得宜。" },
+            "漸": { lines: "001011", judge: "女歸吉，利貞。", tuan: "漸之進也，進得位往有功。", xiang: "山上有木，漸。", detail: "循序漸進。" },
+            "歸妹": { lines: "110100", judge: "征凶，無攸利。", tuan: "歸妹，天地之大義也。", xiang: "澤上有雷，歸妹。", detail: "慎始善終。" },
+            "豐": { lines: "101100", judge: "亨。王假之。", tuan: "豐，大也。明以動。", xiang: "雷電皆至，豐。", detail: "盛大豐碩。" },
+            "旅": { lines: "001101", judge: "小亨，旅貞吉。", tuan: "旅，小亨。柔得中乎外。", xiang: "山上有火，旅。", detail: "安分守時。" },
+            "巽": { lines: "011011", judge: "小亨。利有攸往。", tuan: "重巽以申命。", xiang: "隨風，巽。", detail: "謙遜申命。" },
+            "兌": { lines: "110110", judge: "亨，利貞。", tuan: "兌，說也。剛中而柔外。", xiang: "麗澤，兌。", detail: "喜悅講習。" },
+            "渙": { lines: "010011", judge: "亨。王假有廟。", tuan: "渙，亨。剛來而不窮。", xiang: "風行水上，渙。", detail: "離散整合。" },
+            "節": { lines: "110010", judge: "亨。苦節不可貞。", tuan: "節，亨。剛柔分而剛得中。", xiang: "澤上有水，節。", detail: "節制有度。" },
+            "中孚": { lines: "110011", judge: "豚魚吉，利涉大川。", tuan: "中孚，柔在內而剛得中。", xiang: "澤上有風，中孚。", detail: "誠信感人。" },
+            "小過": { lines: "001100", judge: "亨，利貞。可小事。", tuan: "小過，小者過而亨也。", xiang: "山上有雷，小過。", detail: "小有過越。" },
+            "既濟": { lines: "101010", judge: "亨小，利貞。初吉終亂。", tuan: "既濟，亨。剛柔正而位當也。", xiang: "水在火上，既濟。", detail: "圓滿守成。" },
+            "未濟": { lines: "010101", judge: "亨。小狐汔濟。", tuan: "未濟，亨。火在水上。", xiang: "火在水上，未濟。", detail: "充滿希望。" }
+        };
+
+        const ZA_RELATIONS = {
+            "乾": "坤", "坤": "乾", "屯": "蒙", "蒙": "屯", "需": "訟", "訟": "需", "師": "比", "比": "師",
+            "小畜": "履", "履": "小畜", "泰": "否", "否": "泰", "同人": "大有", "大有": "同人",
+            "謙": "豫", "豫": "謙", "隨": "蠱", "蠱": "隨", "臨": "觀", "觀": "臨",
+            "噬嗑": "賁", "賁": "噬嗑", "剝": "復", "復": "剝", "無妄": "大畜", "大畜": "無妄",
+            "頤": "大過", "大過": "頤", "坎": "離", "離": "坎", "咸": "恆", "恆": "咸",
+            "遁": "大壯", "大壯": "遁", "晉": "明夷", "明夷": "晉", "家人": "睽", "睽": "家人",
+            "蹇": "解", "解": "蹇", "損": "益", "益": "損", "夬": "姤", "姤": "夬",
+            "萃": "升", "升": "萃", "困": "井", "井": "困", "革": "鼎", "鼎": "革",
+            "震": "艮", "艮": "震", "漸": "歸妹", "歸妹": "漸", "豐": "旅", "旅": "豐",
+            "巽": "兌", "兌": "巽", "渙": "節", "節": "渙", "中孚": "小過", "小過": "中孚",
+            "既濟": "未濟", "未濟": "既濟"
+        };
+
+        const TRIG_NAMES = { "111": "乾", "000": "坤", "100": "震", "010": "坎", "001": "艮", "011": "巽", "101": "離", "110": "兌" };
+
+        // 反查表
+        const LINES_LOOKUP = {};
+        for (let n in GUA_DATA) { LINES_LOOKUP[GUA_DATA[n].lines] = n; }
+
+        /**
+         * 核心執行函數
+         */
+        function executeSearch() {
+            const input = document.getElementById('guaInput').value.trim();
+            const container = document.getElementById('results');
+            container.innerHTML = "";
+
+            const benName = Object.keys(GUA_DATA).find(n => n.includes(input));
+            if (!benName) { alert("找不到卦象！"); return; }
+
+            const benLines = GUA_DATA[benName].lines;
+
+            // 1. 本
+            renderCard(benName, "本卦", "ben");
+
+            // 2. 錯
+            const cuo = benLines.split('').map(b => b === '1' ? '0' : '1').join('');
+            if (LINES_LOOKUP[cuo]) renderCard(LINES_LOOKUP[cuo], "錯卦 (對待)");
+
+            // 3. 綜
+            const zong = benLines.split('').reverse().join('');
+            if (LINES_LOOKUP[zong]) renderCard(LINES_LOOKUP[zong], "綜卦 (反面)");
+
+            // 4. 互
+            const hu = benLines[1] + benLines[2] + benLines[3] + benLines[2] + benLines[3] + benLines[4];
+            if (LINES_LOOKUP[hu]) renderCard(LINES_LOOKUP[hu], "互卦 (內因)");
+
+            // 5. 雜
+            const za = ZA_RELATIONS[benName];
+            if (za) renderCard(za, "雜卦 (關係)");
+
+            // 6. 大象
+            if (benLines[0] === benLines[1] && benLines[2] === benLines[3] && benLines[4] === benLines[5]) {
+                const smp = benLines[0] + benLines[2] + benLines[4];
+                if (TRIG_NAMES[smp]) {
+                    const h = document.createElement('div');
+                    h.className = "info-hint";
+                    h.innerHTML = `💡 大象提示：此卦為「${TRIG_NAMES[smp]}」之放大版小成卦象。`;
+                    container.appendChild(h);
+                }
+            }
+        }
+
+        function renderCard(name, type, extra = "") {
+            const d = GUA_DATA[name];
+            const c = document.createElement('div');
+            c.className = `card ${extra}`;
+            c.onclick = () => openModal(name);
+            const viz = d.lines.split('').map(l =>
+                l === '1' ? '<div class="line yang"></div>' : '<div class="line yin"><div></div><div></div></div>'
+            ).join('');
+            c.innerHTML = `<span class="type-tag">${type}</span><div class="gua-name">${name}</div><div class="gua-visual">${viz}</div><small>點擊詳解</small>`;
+            document.getElementById('results').appendChild(c);
+        }
+
+        function openModal(name) {
+            const d = GUA_DATA[name];
+            document.getElementById('modalTitle').innerText = name + " 卦";
+            document.getElementById('modalBody').innerHTML = `
+        <div class="modal-section"><div class="modal-section-title">【卦辭】</div><div class="modal-section-text">${d.judge}</div></div>
+        <div class="modal-section"><div class="modal-section-title">【彖曰】</div><div class="modal-section-text">${d.tuan}</div></div>
+        <div class="modal-section"><div class="modal-section-title">【象曰】</div><div class="modal-section-text">${d.xiang}</div></div>
+        <div class="modal-section"><div class="modal-section-title">【解析】</div><div class="modal-section-text">${d.detail}</div></div>
+    `;
+            document.getElementById('modalOverlay').style.display = 'flex';
+        }
+
+        function closeModal() { document.getElementById('modalOverlay').style.display = 'none'; }
+
+        // 事件監聽
+        document.getElementById('searchBtn').addEventListener('click', executeSearch);
+        document.getElementById('closeBtn').addEventListener('click', closeModal);
+        document.getElementById('modalOverlay').addEventListener('click', (e) => {
+            if (e.target.id === 'modalOverlay') closeModal();
+        });
+    </script>
+
+</body>
+
+</html>
